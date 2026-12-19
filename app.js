@@ -276,6 +276,7 @@ const TEACHER_TABS = [
   { id: 'home', icon: '🏠', label: 'ㅎㅂ교실 현황' },
   { id: 'mood', icon: '🌤️', label: '마음 날씨' },
   { id: 'students', icon: '🧑‍🎓', label: '학생 관리' },
+  { id: 'seating', icon: '🪑', label: '자리 배치' },
   { id: 'points', icon: '⚠️', label: '규칙 & 벌점' },
   { id: 'tasks', icon: '✅', label: '과제 체크' },
   { id: 'assessments', icon: '📝', label: '수행평가' },
@@ -341,6 +342,9 @@ function renderTeacherShell() {
       break;
     case 'qna':
       renderTeacherQna(main);
+      break;
+    case 'seating':
+      renderTeacherSeating(main);
       break;
     case 'plays':
       renderTeacherPlays(main);

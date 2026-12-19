@@ -1080,8 +1080,28 @@ tr.mood-care td {
 }
 
 .penalty-check.on {
+  background: var(--olle-orange);
+  border-color: var(--olle-orange);
+}
+
+.penalty-slots.full .penalty-check.on {
   background: var(--danger-red);
   border-color: var(--danger-red);
+}
+
+.penalty-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger-red);
+}
+
+.penalty-done .btn {
+  padding: 1px 6px;
+  font-size: 11px;
 }
 
 .penalty-table th,
@@ -1142,6 +1162,154 @@ tr.mood-care td {
   white-space: pre-wrap;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+/* 자리 배치 */
+.seat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-controls select {
+  width: auto;
+  padding: 7px 10px;
+}
+
+.seat-guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.classroom {
+  overflow-x: auto;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fdf8ee;
+}
+
+.seat-board {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto 20px;
+}
+
+.seat-units {
+  display: grid;
+  justify-content: safe center;
+  gap: 14px 32px;
+}
+
+.seat-units.group {
+  gap: 24px 32px;
+}
+
+.seat-unit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.seat-group {
+  padding: 10px;
+  border-radius: 16px;
+  background: #fff;
+  border: 2px dashed #e7cfa5;
+}
+
+.seat-group-name {
+  text-align: center;
+  font-weight: 800;
+  color: #8a5324;
+  margin-bottom: 4px;
+}
+
+.seat {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 1px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-family: inherit;
+  color: #3b2410;
+}
+
+button.seat {
+  cursor: pointer;
+}
+
+.seat svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+
+.seat.flipped svg {
+  transform: rotate(180deg);
+}
+
+.seat-name {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 6%;
+  height: 56%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.seat.flipped .seat-name {
+  top: 38%;
+}
+
+.seat-name strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+
+.seat-name small {
+  font-size: 11px;
+  color: #7c5a35;
+}
+
+.seat.empty .seat-name small {
+  color: #94a3b8;
+}
+
+button.seat:hover,
+button.seat:focus-visible {
+  outline: 2px solid #7dd3fc;
+}
+
+.seat.selected {
+  outline: 3px solid var(--jeju-blue);
+  background: var(--jeju-blue-light);
+}
+
+.seating-overlay .classroom {
+  flex: 1;
+}
+
+.seating-overlay .seat-name strong {
+  font-size: 22px;
 }
 
 /* Progress Bar */

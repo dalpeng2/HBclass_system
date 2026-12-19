@@ -46,9 +46,10 @@ function createDefaultState() {
       { id: 'pre_6', title: '1인 1역할 미수행', type: 'minus', points: -2 },
       { id: 'pre_7', title: '준비물/과제 미지참', type: 'minus', points: -1 }
     ],
-    pointLogs: [
-      { id: 'log_1', studentId: 'stu_3', presetId: 'pre_4', slot: 0, title: '복도에서 뛰기', points: -2, createdAt: `${today} 09:20` }
-    ],
+    pointLogs: [],
+    penaltyChecks: {
+      stu_3: { pre_4: { marks: [`${today} 09:20`, '', ''], logId: '' } }
+    },
     tasks: [
       { id: 'task_1', date: today, category: '줄넘기', title: '아침 줄넘기 100개' },
       { id: 'task_2', date: today, category: '숙제', title: '수학 익힘책 24~25쪽' },
@@ -105,6 +106,7 @@ function createDefaultState() {
     assessmentResults: {},
     moods: {},
     plays: [],
+    seating: { mode: 'pair', rule: 'any', pairCols: 3, pair: [], group: [] },
     questions: [
       {
         id: 'q_1',
@@ -155,7 +157,10 @@ function loadState() {
     if (!parsed.assessmentResults) parsed.assessmentResults = {};
     if (!parsed.moods) parsed.moods = {};
     if (!Array.isArray(parsed.plays)) parsed.plays = [];
+    if (!parsed.seating) parsed.seating = { mode: 'pair', rule: 'any', pairCols: 3, pair: [], group: [] };
+    if (!parsed.penaltyChecks) parsed.penaltyChecks = {};
     lastSyncedRaw = raw;
+    if (Array.isArray(parsed.pointLogs) && migratePenaltyChecks(parsed)) saveState(parsed);
     // 이전 버전에서 같은 내부 ID를 갖게 된 학생이 있으면 뒤쪽 학생에게 새 ID를 부여
     if (Array.isArray(parsed.students)) {
       const seenIds = new Set();

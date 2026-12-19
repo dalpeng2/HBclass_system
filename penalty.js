@@ -1,8 +1,8 @@
 // ㅎㅂ교실 달팽길 - 학급 규칙 & 벌점 체크판
-// 체크 한 번 = state.pointLogs 기록 하나. 체크판에 표시되는 기록에는 presetId와 slot(0, 1, 2)이 있음.
-// 예전에 준 상점(points > 0)은 데이터에는 남아 있지만 화면과 합계에서는 제외함.
+// 체크 세 칸을 모두 채우면 벌점이 한 번 등록됨 (state.pointLogs에 기록 하나)
+// state.penaltyChecks: { [학생 id]: { [항목 id]: { marks: [체크 시각 또는 '', ...3칸], logId: 등록된 벌점 기록 id } } }
 
-const PENALTY_SLOTS = [0, 1, 2]; // 벌점 항목 하나당 체크 칸 수
+const PENALTY_SLOTS = [0, 1, 2]; // 벌점 한 번이 등록되기까지 필요한 체크 칸
 
 function getPenaltyItems() {
   return state.pointPresets.filter(p => p.type === 'minus');
@@ -16,8 +16,33 @@ function getPenaltyTotal(studentId) {
   return getPenaltyLogs(studentId).reduce((sum, l) => sum + l.points, 0);
 }
 
-function findPenaltyCheck(studentId, presetId, slot) {
-  return state.pointLogs.find(l => l.studentId === studentId && l.presetId === presetId && l.slot === slot);
+function getPenaltyCell(studentId, presetId) {
+  const cell = (state.penaltyChecks[studentId] || {})[presetId];
+  return { marks: PENALTY_SLOTS.map(i => cell?.marks?.[i] || ''), logId: cell?.logId || '' };
+}
+
+function setPenaltyCell(studentId, presetId, cell) {
+  const row = state.penaltyChecks[studentId] || (state.penaltyChecks[studentId] = {});
+  if (cell && cell.marks.some(Boolean)) row[presetId] = cell;
+  else delete row[presetId];
+}
+
+// 예전 방식(체크 한 번 = 벌점 한 번)으로 체크판에 남아 있던 기록을 새 방식으로 옮김
+function migratePenaltyChecks(data) {
+  const oldChecks = data.pointLogs.filter(l => l.slot !== undefined);
+  if (oldChecks.length === 0) return false;
+  data.pointLogs = data.pointLogs.filter(l => l.slot === undefined);
+  oldChecks.forEach(l => {
+    const row = data.penaltyChecks[l.studentId] || (data.penaltyChecks[l.studentId] = {});
+    const cell = row[l.presetId] || (row[l.presetId] = { marks: PENALTY_SLOTS.map(() => ''), logId: '' });
+    cell.marks[l.slot] = l.createdAt || todayStr();
+    if (cell.marks.every(Boolean)) {
+      const { slot, ...log } = l;
+      data.pointLogs.push(log);
+      cell.logId = log.id;
+    }
+  });
+  return true;
 }
 
 function renderPenaltyTotal(studentId) {
@@ -29,9 +54,6 @@ function renderPenaltyTotal(studentId) {
 function renderTeacherPoints(container) {
   const students = [...state.students].sort((a, b) => a.number - b.number);
   const items = getPenaltyItems();
-  const checks = new Map(
-    state.pointLogs.filter(l => l.slot !== undefined).map(l => [`${l.studentId}|${l.presetId}|${l.slot}`, l])
-  );
 
   container.innerHTML = `
     <div class="card">
@@ -45,7 +67,7 @@ function renderTeacherPoints(container) {
       ${items.length === 0 || students.length === 0 ? `
         <p style="color:var(--text-muted); font-size:14px;">${items.length === 0 ? '벌점 항목을 먼저 추가해 주세요.' : '등록된 학생이 없습니다.'}</p>
       ` : `
-        <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">칸을 누르면 벌점이 기록되고, 한 번 더 누르면 취소됩니다. 항목마다 ${PENALTY_SLOTS.length}번까지 체크할 수 있습니다.</p>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">칸을 누르면 체크되고, <strong>세 칸이 모두 채워지면 벌점이 한 번 등록됩니다.</strong> 체크한 칸을 다시 누르면 취소됩니다.</p>
         <div class="table-wrap overview-wrap">
           <table class="overview-table penalty-table">
             <thead>
@@ -68,17 +90,7 @@ function renderTeacherPoints(container) {
                 <tr>
                   <td class="overview-name"><strong>${stu.number}번 ${escapeHtml(stu.name)}</strong></td>
                   ${items.map(p => `
-                    <td>
-                      <div class="penalty-slots">
-                        ${PENALTY_SLOTS.map(slot => {
-                          const log = checks.get(`${stu.id}|${p.id}|${slot}`);
-                          return `<button type="button" class="penalty-check ${log ? 'on' : ''}" aria-pressed="${Boolean(log)}"
-                            aria-label="${stu.number}번 ${escapeHtml(stu.name)}, ${escapeHtml(p.title)}, ${slot + 1}번째 칸"
-                            title="${log ? `${escapeHtml(log.createdAt)} 체크` : ''}"
-                            onclick="togglePenaltyCheck('${stu.id}', '${p.id}', ${slot}, this)">${log ? '✓' : ''}</button>`;
-                        }).join('')}
-                      </div>
-                    </td>
+                    <td id="penalty-cell-${stu.id}-${p.id}">${renderPenaltyCell(stu, p)}</td>
                   `).join('')}
                   <td id="penalty-total-${stu.id}">${renderPenaltyTotal(stu.id)}</td>
                 </tr>
@@ -93,6 +105,25 @@ function renderTeacherPoints(container) {
       <div class="card-header"><h3 class="card-title">📜 벌점 기록</h3></div>
       <div id="penalty-history">${renderPenaltyHistory()}</div>
     </div>
+  `;
+}
+
+function renderPenaltyCell(stu, item) {
+  const { marks, logId } = getPenaltyCell(stu.id, item.id);
+  return `
+    <div class="penalty-slots ${logId ? 'full' : ''}">
+      ${PENALTY_SLOTS.map(slot => `
+        <button type="button" class="penalty-check ${marks[slot] ? 'on' : ''}" aria-pressed="${Boolean(marks[slot])}"
+          aria-label="${stu.number}번 ${escapeHtml(stu.name)}, ${escapeHtml(item.title)}, ${slot + 1}번째 칸"
+          title="${marks[slot] ? `${escapeHtml(marks[slot])} 체크` : ''}"
+          onclick="togglePenaltyCheck('${stu.id}', '${item.id}', ${slot})">${marks[slot] ? '✓' : ''}</button>
+      `).join('')}
+    </div>
+    ${logId ? `
+      <div class="penalty-done">벌점 등록됨
+        <button type="button" class="btn btn-xs btn-outline" onclick="restartPenaltyCell('${stu.id}', '${item.id}')" title="벌점은 그대로 두고 칸만 비워 다시 셉니다">칸 비우기</button>
+      </div>
+    ` : ''}
   `;
 }
 
@@ -127,34 +158,56 @@ function rerenderPenalties() {
 }
 
 // 표의 스크롤 위치가 유지되도록 누른 칸, 합계, 기록만 갱신
-window.togglePenaltyCheck = function(studentId, presetId, slot, button) {
+function refreshPenaltyCell(studentId, presetId) {
+  const stu = state.students.find(s => s.id === studentId);
   const item = getPenaltyItems().find(p => p.id === presetId);
-  if (!item || !state.students.some(s => s.id === studentId)) {
+  document.getElementById(`penalty-cell-${studentId}-${presetId}`).innerHTML = renderPenaltyCell(stu, item);
+  document.getElementById(`penalty-total-${studentId}`).innerHTML = renderPenaltyTotal(studentId);
+  document.getElementById('penalty-history').innerHTML = renderPenaltyHistory();
+}
+
+window.togglePenaltyCheck = function(studentId, presetId, slot) {
+  const item = getPenaltyItems().find(p => p.id === presetId);
+  const stu = state.students.find(s => s.id === studentId);
+  if (!item || !stu) {
     showToast('이미 삭제된 학생이나 항목입니다.', 'error');
     rerenderPenalties();
     return;
   }
-  const existing = findPenaltyCheck(studentId, presetId, slot);
-  let createdAt = '';
-  if (existing) {
-    state.pointLogs = state.pointLogs.filter(l => l.id !== existing.id);
-  } else {
-    createdAt = `${todayStr()} ${nowDisplay().split(' ')[1]}`;
-    state.pointLogs.push({ id: uid('log'), studentId, presetId, slot, title: item.title, points: item.points, createdAt });
-  }
-  saveState(state);
+  const cell = getPenaltyCell(studentId, presetId);
+  const now = `${todayStr()} ${nowDisplay().split(' ')[1]}`;
+  cell.marks[slot] = cell.marks[slot] ? '' : now;
 
-  button.classList.toggle('on', !existing);
-  button.setAttribute('aria-pressed', String(!existing));
-  button.textContent = existing ? '' : '✓';
-  button.title = existing ? '' : `${createdAt} 체크`;
-  document.getElementById(`penalty-total-${studentId}`).innerHTML = renderPenaltyTotal(studentId);
-  document.getElementById('penalty-history').innerHTML = renderPenaltyHistory();
+  if (cell.logId) {
+    // 세 칸 중 하나를 지우면 등록된 벌점도 취소
+    state.pointLogs = state.pointLogs.filter(l => l.id !== cell.logId);
+    cell.logId = '';
+    showToast(`${stu.name} 학생의 "${item.title}" 벌점 등록을 취소했습니다.`);
+  } else if (cell.marks.every(Boolean)) {
+    cell.logId = uid('log');
+    state.pointLogs.push({ id: cell.logId, studentId, presetId, title: item.title, points: item.points, createdAt: now });
+    showToast(`${stu.name} 학생에게 "${item.title}" 벌점 ${item.points}점이 등록되었습니다.`, 'success');
+  }
+  setPenaltyCell(studentId, presetId, cell);
+  saveState(state);
+  refreshPenaltyCell(studentId, presetId);
+  document.querySelectorAll(`#penalty-cell-${studentId}-${presetId} .penalty-check`)[slot]?.focus();
+};
+
+// 등록된 벌점은 남기고 칸만 비워서 다시 세기
+window.restartPenaltyCell = function(studentId, presetId) {
+  if (!state.students.some(s => s.id === studentId) || !getPenaltyItems().some(p => p.id === presetId)) {
+    rerenderPenalties();
+    return;
+  }
+  setPenaltyCell(studentId, presetId, null);
+  saveState(state);
+  refreshPenaltyCell(studentId, presetId);
 };
 
 window.resetPenaltyBoard = function() {
-  if (!confirm('모든 학생의 체크 칸을 비울까요? 누적 벌점과 벌점 기록은 그대로 남습니다.')) return;
-  state.pointLogs.forEach(l => { delete l.slot; });
+  if (!confirm('모든 학생의 체크 칸을 비울까요? 세 칸을 못 채운 체크도 사라집니다. 이미 등록된 벌점은 그대로 남습니다.')) return;
+  state.penaltyChecks = {};
   saveState(state);
   showToast('체크 칸을 비웠습니다.', 'success');
   rerenderPenalties();
@@ -168,7 +221,7 @@ window.openPenaltyItemModal = function() {
         <input type="text" id="penalty-title" placeholder="예: 복도에서 뛰기" required />
       </div>
       <div class="form-group">
-        <label for="penalty-points">체크 한 번에 줄 벌점 (숫자만 입력)</label>
+        <label for="penalty-points">체크 3번이 모이면 줄 벌점 (숫자만 입력)</label>
         <input type="number" id="penalty-points" min="1" max="20" value="1" required />
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -197,6 +250,7 @@ window.deletePreset = function(presetId) {
   const item = state.pointPresets.find(p => p.id === presetId);
   if (!item || !confirm(`"${item.title}" 항목을 체크판에서 삭제할까요? 이미 준 벌점 기록은 남습니다.`)) return;
   state.pointPresets = state.pointPresets.filter(p => p.id !== presetId);
+  Object.values(state.penaltyChecks).forEach(row => { delete row[presetId]; });
   saveState(state);
   rerenderPenalties();
 };
@@ -204,6 +258,10 @@ window.deletePreset = function(presetId) {
 window.deletePointLog = function(logId) {
   if (!confirm('이 벌점 기록을 취소할까요?')) return;
   state.pointLogs = state.pointLogs.filter(l => l.id !== logId);
+  // 이 벌점을 만든 체크 칸도 함께 비움
+  Object.values(state.penaltyChecks).forEach(row => {
+    Object.keys(row).forEach(presetId => { if (row[presetId].logId === logId) delete row[presetId]; });
+  });
   saveState(state);
   showToast('벌점 기록을 취소했습니다.');
   rerenderPenalties();
@@ -212,6 +270,9 @@ window.deletePointLog = function(logId) {
 // ---------- 학생 화면 ----------
 function renderStudentPoints(container, student) {
   const logs = getPenaltyLogs(student.id).reverse();
+  const warnings = getPenaltyItems()
+    .map(item => ({ item, cell: getPenaltyCell(student.id, item.id) }))
+    .filter(({ cell }) => !cell.logId && cell.marks.some(Boolean));
   container.innerHTML = `
     <div class="stats-grid">
       <div class="stat-card">
@@ -219,6 +280,16 @@ function renderStudentPoints(container, student) {
         <div class="stat-value" style="color:var(--danger-red);">${getPenaltyTotal(student.id)}점</div>
       </div>
     </div>
+
+    ${warnings.length > 0 ? `
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">✋ 조심해요! 지금까지 받은 체크</h3></div>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">체크가 ${PENALTY_SLOTS.length}번 모이면 벌점이 돼요.</p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          ${warnings.map(({ item, cell }) => `<span class="badge badge-orange" style="font-size:14px; padding:6px 12px;">${escapeHtml(item.title)} ${cell.marks.filter(Boolean).length} / ${PENALTY_SLOTS.length}</span>`).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     <div class="card">
       <div class="card-header"><h3 class="card-title">📜 나의 벌점 기록</h3></div>
