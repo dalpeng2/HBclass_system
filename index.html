@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ㅎㅂ교실 — 달팽이 선생님의 학급관리 시스템</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div id="app">
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Modal Container -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="modal-title">알림</h3>
+          <button id="modal-close-btn" class="icon-btn" type="button" aria-label="닫기">&times;</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Login View -->
+    <section id="login-view" class="login-view">
+      <div class="login-hero">
+        <div class="olle-ribbon-badge">
+          <span class="ribbon-blue"></span>
+          <span class="ribbon-orange"></span>
+          <span>ㅎㅂ교실 × 달팽길</span>
+        </div>
+        <div class="login-snail-logo" id="login-snail-logo"></div>
+        <h1>ㅎㅂ교실</h1>
+        <p class="login-subtitle">달팽이 선생님과 함께 한 걸음씩 도장을 모으는 우리 반</p>
+      </div>
+
+      <div class="login-card">
+        <div class="login-tabs" role="tablist">
+          <button type="button" class="login-tab active" data-login-role="student" role="tab" aria-selected="true">
+            🎒 학생 로그인
+          </button>
+          <button type="button" class="login-tab" data-login-role="teacher" role="tab" aria-selected="false">
+            🐌 달팽이 선생님
+          </button>
+        </div>
+
+        <!-- Student Login Form -->
+        <form id="student-login-form" class="login-form">
+          <div class="form-group">
+            <label for="student-login-name">학생 아이디 (이름)</label>
+            <input type="text" id="student-login-name" placeholder="예: 홍길동" required />
+          </div>
+          <div class="form-group">
+            <label for="student-login-pin">비밀번호</label>
+            <input type="password" id="student-login-pin" maxlength="12" placeholder="비밀번호 입력" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">내 달팽길 패스포트 열기</button>
+        </form>
+
+        <!-- Teacher Login Form -->
+        <form id="teacher-login-form" class="login-form hidden">
+          <div class="form-group">
+            <label for="teacher-login-id">선생님 아이디</label>
+            <input type="text" id="teacher-login-id" value="dalpeng2" placeholder="dalpeng2" required />
+          </div>
+          <div class="form-group">
+            <label for="teacher-login-pw">비밀번호</label>
+            <input type="password" id="teacher-login-pw" placeholder="비밀번호 입력" required />
+          </div>
+          <button type="submit" class="btn btn-orange btn-block">달팽이 선생님 대시보드 입장</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Shell (Teacher & Student) -->
+    <div id="dashboard-view" class="dashboard-shell hidden">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-snail" id="sidebar-snail-logo"></div>
+          <div>
+            <div class="brand-title">ㅎㅂ교실</div>
+            <div class="brand-role" id="sidebar-user-badge">달팽이 선생님</div>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+        <div class="sidebar-footer">
+          <button type="button" id="teacher-settings-btn" class="btn btn-ghost btn-sm btn-block hidden">⚙️ 선생님
+            설정</button>
+          <button type="button" id="backup-btn" class="btn btn-ghost btn-sm btn-block hidden">💾 데이터 백업/복원</button>
+          <button type="button" id="logout-btn" class="btn btn-outline btn-sm btn-block">로그아웃</button>
+        </div>
+      </aside>
+
+      <div class="main-wrapper">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="메뉴 열기">☰</button>
+            <h2 id="page-title">학급 현황</h2>
+          </div>
+          <div class="topbar-right">
+            <span id="topbar-date" class="topbar-date"></span>
+            <span id="topbar-user-pill" class="user-pill"></span>
+          </div>
+        </header>
+
+        <main id="main-content" class="main-content"></main>
+      </div>
+    </div>
+  </div>
+
+  <script src="store.js"></script>
+  <script src="character.js"></script>
+  <script src="assessment.js"></script>
+  <script src="mood.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
