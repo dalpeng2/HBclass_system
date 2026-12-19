@@ -268,28 +268,85 @@ window.deletePointLog = function(logId) {
 };
 
 // ---------- 학생 화면 ----------
+// 학생 본인의 항목별 체크 횟수 (많이 체크된 항목부터)
+function getMyPenaltyStatus(studentId) {
+  return getPenaltyItems()
+    .map(item => {
+      const { marks, logId } = getPenaltyCell(studentId, item.id);
+      const count = marks.filter(Boolean).length;
+      return { item, count, left: PENALTY_SLOTS.length - count, registered: Boolean(logId) };
+    })
+    .sort((a, b) => b.count - a.count);
+}
+
+function renderPenaltyDots({ count, left, registered }) {
+  const level = registered ? 'full' : left === 1 ? 'danger' : '';
+  return `
+    <span class="penalty-dots ${level}" role="img" aria-label="${PENALTY_SLOTS.length}번 중 ${count}번 체크됨">
+      ${PENALTY_SLOTS.map(i => `<span class="${i < count ? 'on' : ''}">${i < count ? '✓' : ''}</span>`).join('')}
+    </span>
+  `;
+}
+
+function getPenaltyMessage({ count, left, registered }) {
+  if (registered) return '벌점이 등록됐어요. 다시 힘내서 지켜봐요!';
+  if (count === 0) return '잘 지키고 있어요! 👍';
+  if (left === 1) return '한 번만 더 체크되면 벌점이에요!';
+  return `앞으로 ${left}번 더 체크되면 벌점이에요.`;
+}
+
+// 도장판(첫 화면) 위쪽 안내: 아직 벌점이 되지 않은 체크가 있을 때만
+function renderPenaltyNotice(student) {
+  const warnings = getMyPenaltyStatus(student.id).filter(s => s.count > 0 && !s.registered);
+  if (warnings.length === 0) return '';
+  const urgent = warnings.some(s => s.left === 1);
+  return `
+    <div class="card penalty-notice ${urgent ? 'urgent' : ''}">
+      <div class="card-header" style="margin-bottom:10px;">
+        <h3 class="card-title">${urgent ? '🚨 조심! 한 번만 더 체크되면 벌점이에요' : '✋ 규칙을 조금만 더 신경 써 볼까요?'}</h3>
+        <button type="button" class="btn btn-xs btn-outline" onclick="openStudentPointsTab()">자세히 보기</button>
+      </div>
+      ${warnings.map(s => `
+        <div class="penalty-status">
+          ${renderPenaltyDots(s)}
+          <strong>${escapeHtml(s.item.title)}</strong>
+          <span>${getPenaltyMessage(s)}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+window.openStudentPointsTab = function() {
+  currentTab = 'points';
+  renderStudentShell();
+  window.scrollTo(0, 0);
+};
+
 function renderStudentPoints(container, student) {
   const logs = getPenaltyLogs(student.id).reverse();
-  const warnings = getPenaltyItems()
-    .map(item => ({ item, cell: getPenaltyCell(student.id, item.id) }))
-    .filter(({ cell }) => !cell.logId && cell.marks.some(Boolean));
+  const statuses = getMyPenaltyStatus(student.id);
   container.innerHTML = `
+    ${statuses.length > 0 ? `
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">✋ 나의 규칙 체크</h3></div>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">같은 규칙에 체크가 ${PENALTY_SLOTS.length}번 모이면 벌점이 돼요. 벌점이 되기 전에 조심해요!</p>
+        ${statuses.map(s => `
+          <div class="penalty-status">
+            ${renderPenaltyDots(s)}
+            <strong>${escapeHtml(s.item.title)}</strong>
+            <span>${getPenaltyMessage(s)}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">내 누적 벌점</div>
         <div class="stat-value" style="color:var(--danger-red);">${getPenaltyTotal(student.id)}점</div>
       </div>
     </div>
-
-    ${warnings.length > 0 ? `
-      <div class="card">
-        <div class="card-header"><h3 class="card-title">✋ 조심해요! 지금까지 받은 체크</h3></div>
-        <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">체크가 ${PENALTY_SLOTS.length}번 모이면 벌점이 돼요.</p>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          ${warnings.map(({ item, cell }) => `<span class="badge badge-orange" style="font-size:14px; padding:6px 12px;">${escapeHtml(item.title)} ${cell.marks.filter(Boolean).length} / ${PENALTY_SLOTS.length}</span>`).join('')}
-        </div>
-      </div>
-    ` : ''}
 
     <div class="card">
       <div class="card-header"><h3 class="card-title">📜 나의 벌점 기록</h3></div>

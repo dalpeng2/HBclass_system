@@ -1659,7 +1659,7 @@ const STUDENT_TABS = [
   { id: 'mood', icon: '🌤️', label: '오늘의 마음 날씨' },
   { id: 'character', icon: '🎨', label: '내 캐릭터 꾸미기' },
   { id: 'qna', icon: '💬', label: '선생님 질문 답하기' },
-  { id: 'points', icon: '⚠️', label: '내 벌점 내역' },
+  { id: 'points', icon: '⚠️', label: '나의 규칙 체크 & 벌점' },
   { id: 'tasks', icon: '✅', label: '오늘의 과제' },
   { id: 'assessments', icon: '📝', label: '나의 수행평가' },
   { id: 'role', icon: '🧹', label: '내 1인 1역할' }
@@ -1888,6 +1888,7 @@ function renderStudentPassport(container, student) {
   const missions = [...state.olleMissions].sort((a, b) => a.order - b.order);
 
   container.innerHTML = `
+    ${renderPenaltyNotice(student)}
     ${renderMoodInvite(student)}
     ${renderCharacterInvite(student)}
     <div class="card" style="background: linear-gradient(135deg, #fffaf5 0%, #f0f9ff 100%);">

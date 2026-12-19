@@ -1109,6 +1109,59 @@ tr.mood-care td {
   border-right: 1px solid var(--border-color);
 }
 
+.penalty-notice {
+  background: var(--olle-orange-light);
+  border-color: var(--olle-orange);
+}
+
+.penalty-notice.urgent {
+  background: var(--danger-red-light);
+  border-color: var(--danger-red);
+}
+
+.penalty-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+
+.penalty-status > span:last-child {
+  font-size: 13px;
+  color: #475569;
+}
+
+.penalty-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.penalty-dots span {
+  width: 26px;
+  height: 26px;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
+
+.penalty-dots .on {
+  background: var(--olle-orange);
+  border-color: var(--olle-orange);
+}
+
+.penalty-dots.danger .on,
+.penalty-dots.full .on {
+  background: var(--danger-red);
+  border-color: var(--danger-red);
+}
+
 /* 놀이 모음 */
 .play-grid {
   display: grid;
