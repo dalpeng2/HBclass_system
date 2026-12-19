@@ -8,7 +8,6 @@ let session = loadSession();
 let currentTab = '';
 
 // UI 임시 상태
-let selectedStudentIdsForPoints = new Set();
 let selectedTaskDate = todayStr();
 let selectedTaskId = '';
 let selectedMissionIdForStamp = '';
@@ -60,17 +59,6 @@ function openModal(title, htmlContent) {
 function closeModal() {
   document.getElementById('modal-backdrop').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
-}
-
-function getStudentPointsSummary(studentId) {
-  const logs = state.pointLogs.filter(l => l.studentId === studentId);
-  let plus = 0;
-  let minus = 0;
-  for (const log of logs) {
-    if (log.points > 0) plus += log.points;
-    else minus += Math.abs(log.points);
-  }
-  return { plus, minus, net: plus - minus, logs };
 }
 
 function getStudentStamps(studentId) {
@@ -288,12 +276,13 @@ const TEACHER_TABS = [
   { id: 'home', icon: '🏠', label: 'ㅎㅂ교실 현황' },
   { id: 'mood', icon: '🌤️', label: '마음 날씨' },
   { id: 'students', icon: '🧑‍🎓', label: '학생 관리' },
-  { id: 'points', icon: '⭐', label: '규칙 & 상·벌점' },
+  { id: 'points', icon: '⚠️', label: '규칙 & 벌점' },
   { id: 'tasks', icon: '✅', label: '과제 체크' },
   { id: 'assessments', icon: '📝', label: '수행평가' },
   { id: 'roles', icon: '🧹', label: '1인 1역할' },
   { id: 'olle', icon: '🐌', label: '달팽길 미션 & 도장' },
-  { id: 'qna', icon: '💬', label: '질문 & 답변 보드' }
+  { id: 'qna', icon: '💬', label: '질문 & 답변 보드' },
+  { id: 'plays', icon: '🎲', label: '놀이' }
 ];
 
 function renderTeacherShell() {
@@ -353,6 +342,9 @@ function renderTeacherShell() {
     case 'qna':
       renderTeacherQna(main);
       break;
+    case 'plays':
+      renderTeacherPlays(main);
+      break;
   }
 }
 
@@ -369,7 +361,7 @@ function renderTeacherHome(container) {
   });
   const taskRate = possibleChecks > 0 ? Math.round((doneChecks / possibleChecks) * 100) : 0;
 
-  const recentLogs = [...state.pointLogs].reverse().slice(0, 6);
+  const recentLogs = getPenaltyLogs().reverse().slice(0, 6);
 
   container.innerHTML = `
     <div class="card" style="background: linear-gradient(135deg, #fffaf5 0%, #f0f9ff 100%);">
@@ -410,7 +402,7 @@ function renderTeacherHome(container) {
       <div class="card-header">
         <h3 class="card-title">📌 학생별 한눈에 보기</h3>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-sm btn-primary" onclick="switchTeacherTab('points')">상·벌점 주기</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="switchTeacherTab('points')">벌점 체크하기</button>
           <button type="button" class="btn btn-sm btn-orange" onclick="switchTeacherTab('olle')">달팽이 도장 찍기</button>
         </div>
       </div>
@@ -421,13 +413,12 @@ function renderTeacherHome(container) {
               <th>번호</th>
               <th>이름</th>
               <th>1인 1역할</th>
-              <th>상점 / 벌점 (순점수)</th>
+              <th>누적 벌점</th>
               <th>달팽이 도장</th>
             </tr>
           </thead>
           <tbody>
             ${[...state.students].sort((a, b) => a.number - b.number).map(stu => {
-              const pts = getStudentPointsSummary(stu.id);
               const stamps = getStudentStamps(stu.id).length;
               const role = state.classRoles.find(r => r.studentId === stu.id);
               const snailRank = getSnailTitle(stamps);
@@ -441,11 +432,7 @@ function renderTeacherHome(container) {
                     </div>
                   </td>
                   <td>${role ? `<span class="badge badge-blue">${escapeHtml(role.name)}</span>` : '<span class="badge badge-gray">미배정</span>'}</td>
-                  <td>
-                    <span class="badge badge-green">+${pts.plus}</span>
-                    <span class="badge badge-red">-${pts.minus}</span>
-                    <strong style="margin-left:6px;">(${pts.net >= 0 ? '+' : ''}${pts.net})</strong>
-                  </td>
+                  <td>${renderPenaltyTotal(stu.id)}</td>
                   <td>
                     <span class="badge ${snailRank.badge}">🐌 ${stamps}개</span>
                   </td>
@@ -459,7 +446,7 @@ function renderTeacherHome(container) {
 
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">🕒 최근 상·벌점 기록</h3>
+        <h3 class="card-title">🕒 최근 벌점 기록</h3>
       </div>
       ${recentLogs.length === 0 ? '<p style="color:var(--text-muted); font-size:14px;">아직 기록이 없습니다.</p>' : `
         <div class="table-wrap">
@@ -719,198 +706,6 @@ window.deleteStudent = function(studentId) {
   renderTeacherStudents(document.getElementById('main-content'));
 };
 
-// [교사] 규칙 & 상·벌점
-function renderTeacherPoints(container) {
-  const sorted = [...state.students].sort((a, b) => a.number - b.number);
-  const plusPresets = state.pointPresets.filter(p => p.type === 'plus');
-  const minusPresets = state.pointPresets.filter(p => p.type === 'minus');
-
-  container.innerHTML = `
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">1️⃣ 대상 학생 선택 (여러 명 선택 가능)</h3>
-        <div style="display:flex; gap:6px;">
-          <button type="button" id="select-all-pts-btn" class="btn btn-xs btn-outline">전체 선택</button>
-          <button type="button" id="clear-all-pts-btn" class="btn btn-xs btn-outline">선택 해제</button>
-        </div>
-      </div>
-      <div class="student-chip-grid" id="point-student-chips">
-        ${sorted.map(stu => {
-          const sel = selectedStudentIdsForPoints.has(stu.id);
-          return `<div class="student-chip ${sel ? 'selected' : ''}" data-stu-id="${stu.id}">${stu.number}번 ${escapeHtml(stu.name)}</div>`;
-        }).join('')}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">2️⃣ 학급 규칙 & 상·벌점 바로 부여</h3>
-        <button type="button" id="add-preset-btn" class="btn btn-xs btn-outline">+ 규칙 항목 추가</button>
-      </div>
-
-      <p style="font-size:13px; font-weight:700; color:var(--olle-green); margin-bottom:8px;">👍 상점 항목</p>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
-        ${plusPresets.map(p => `
-          <div style="display:inline-flex; align-items:center; gap:2px;">
-            <button type="button" class="btn btn-sm btn-success" onclick="applyPresetPoint('${p.id}')">${escapeHtml(p.title)} (+${p.points})</button>
-            <button type="button" class="icon-btn" style="font-size:14px;" title="항목 삭제" onclick="deletePreset('${p.id}')">&times;</button>
-          </div>
-        `).join('')}
-      </div>
-
-      <p style="font-size:13px; font-weight:700; color:var(--danger-red); margin-bottom:8px;">⚠️ 학급 규칙 위반 / 벌점 항목</p>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;">
-        ${minusPresets.map(p => `
-          <div style="display:inline-flex; align-items:center; gap:2px;">
-            <button type="button" class="btn btn-sm btn-danger" onclick="applyPresetPoint('${p.id}')">${escapeHtml(p.title)} (${p.points})</button>
-            <button type="button" class="icon-btn" style="font-size:14px;" title="항목 삭제" onclick="deletePreset('${p.id}')">&times;</button>
-          </div>
-        `).join('')}
-      </div>
-
-      <form id="custom-point-form" class="form-row" style="align-items:end; padding-top:14px; border-top:1px solid var(--border-color);">
-        <div class="form-group" style="margin-bottom:0;">
-          <label>직접 사유 입력</label>
-          <input type="text" id="custom-pt-title" placeholder="예: 청소 시간 적극 참여" required />
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label>점수 (상점은 양수, 벌점은 음수)</label>
-          <input type="number" id="custom-pt-val" value="1" required />
-        </div>
-        <button type="submit" class="btn btn-primary">직접 부여하기</button>
-      </form>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">📜 전체 상·벌점 이력</h3>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>일시</th><th>학생</th><th>사유</th><th>점수</th><th>관리</th></tr>
-          </thead>
-          <tbody>
-            ${[...state.pointLogs].reverse().map(log => {
-              const stu = state.students.find(s => s.id === log.studentId);
-              return `
-                <tr>
-                  <td style="font-size:13px; color:var(--text-muted);">${escapeHtml(log.createdAt)}</td>
-                  <td><strong>${stu ? `${stu.number}번 ${escapeHtml(stu.name)}` : '알 수 없음'}</strong></td>
-                  <td>${escapeHtml(log.title)}</td>
-                  <td><span class="badge ${log.points >= 0 ? 'badge-green' : 'badge-red'}">${log.points >= 0 ? '+' : ''}${log.points}점</span></td>
-                  <td><button type="button" class="btn btn-xs btn-outline" onclick="deletePointLog('${log.id}')">취소</button></td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-
-  document.querySelectorAll('#point-student-chips .student-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const id = chip.dataset.stuId;
-      if (selectedStudentIdsForPoints.has(id)) selectedStudentIdsForPoints.delete(id);
-      else selectedStudentIdsForPoints.add(id);
-      chip.classList.toggle('selected');
-    });
-  });
-
-  document.getElementById('select-all-pts-btn').addEventListener('click', () => {
-    state.students.forEach(s => selectedStudentIdsForPoints.add(s.id));
-    renderTeacherPoints(container);
-  });
-
-  document.getElementById('clear-all-pts-btn').addEventListener('click', () => {
-    selectedStudentIdsForPoints.clear();
-    renderTeacherPoints(container);
-  });
-
-  document.getElementById('custom-point-form').addEventListener('submit', e => {
-    e.preventDefault();
-    const title = document.getElementById('custom-pt-title').value.trim();
-    const pts = Number(document.getElementById('custom-pt-val').value);
-    if (!title || Number.isNaN(pts) || pts === 0) {
-      showToast('사유와 0이 아닌 점수를 입력하세요.', 'error');
-      return;
-    }
-    givePointsToSelected(title, pts);
-  });
-
-  document.getElementById('add-preset-btn').addEventListener('click', () => {
-    openModal('학급 규칙 / 상·벌점 항목 추가', `
-      <form id="new-preset-form">
-        <div class="form-group">
-          <label>유형</label>
-          <select id="preset-type">
-            <option value="plus">👍 상점</option>
-            <option value="minus">⚠️ 벌점 (규칙 위반)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>규칙 / 사유 이름</label>
-          <input type="text" id="preset-title" placeholder="예: 인사 잘하기" required />
-        </div>
-        <div class="form-group">
-          <label>점수 (숫자만 입력)</label>
-          <input type="number" id="preset-points" min="1" max="20" value="2" required />
-        </div>
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
-          <button type="submit" class="btn btn-primary">추가</button>
-        </div>
-      </form>
-    `);
-    document.getElementById('new-preset-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const type = document.getElementById('preset-type').value;
-      const title = document.getElementById('preset-title').value.trim();
-      const rawPts = Math.abs(Number(document.getElementById('preset-points').value));
-      const points = type === 'plus' ? rawPts : -rawPts;
-      state.pointPresets.push({ id: uid('pre'), title, type, points });
-      saveState(state);
-      closeModal();
-      showToast('규칙 항목이 추가되었습니다.', 'success');
-      renderTeacherPoints(document.getElementById('main-content'));
-    });
-  });
-}
-
-function givePointsToSelected(title, points) {
-  if (selectedStudentIdsForPoints.size === 0) {
-    showToast('먼저 대상 학생을 1명 이상 선택해 주세요.', 'error');
-    return;
-  }
-  const ts = `${todayStr()} ${nowDisplay().split(' ')[1]}`;
-  for (const stuId of selectedStudentIdsForPoints) {
-    state.pointLogs.push({ id: uid('log'), studentId: stuId, title, points, createdAt: ts });
-  }
-  saveState(state);
-  showToast(`${selectedStudentIdsForPoints.size}명에게 "${title}" (${points >= 0 ? '+' : ''}${points}점) 부여 완료!`, 'success');
-  renderTeacherPoints(document.getElementById('main-content'));
-}
-
-window.applyPresetPoint = function(presetId) {
-  const preset = state.pointPresets.find(p => p.id === presetId);
-  if (!preset) return;
-  givePointsToSelected(preset.title, preset.points);
-};
-
-window.deletePreset = function(presetId) {
-  state.pointPresets = state.pointPresets.filter(p => p.id !== presetId);
-  saveState(state);
-  renderTeacherPoints(document.getElementById('main-content'));
-};
-
-window.deletePointLog = function(logId) {
-  state.pointLogs = state.pointLogs.filter(l => l.id !== logId);
-  saveState(state);
-  showToast('점수 기록을 취소했습니다.');
-  renderTeacherPoints(document.getElementById('main-content'));
-};
-
 // [교사] 과제 체크 (줄넘기, 숙제, 준비물 등)
 function renderTeacherTasks(container) {
   const tasksForDate = state.tasks.filter(t => t.date === selectedTaskDate);
@@ -1075,7 +870,7 @@ function renderTeacherRoles(container) {
               <th>역할</th>
               <th>할 일</th>
               <th>담당 학생</th>
-              <th>수행 체크 & 상·벌점 연동</th>
+              <th>수행 체크 & 벌점 연동</th>
               <th>관리</th>
             </tr>
           </thead>
@@ -1097,7 +892,6 @@ function renderTeacherRoles(container) {
                 <td>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-xs ${role.status === 'done' ? 'btn-success' : 'btn-outline'}" onclick="evaluateRole('${role.id}', 'done', 0)">수행 완료</button>
-                    <button type="button" class="btn btn-xs btn-primary" onclick="evaluateRole('${role.id}', 'done', 2)">완료+상점(+2)</button>
                     <button type="button" class="btn btn-xs ${role.status === 'missed' ? 'btn-danger' : 'btn-outline'}" onclick="evaluateRole('${role.id}', 'missed', -2)">미수행 벌점(-2)</button>
                   </div>
                 </td>
@@ -1141,9 +935,7 @@ window.evaluateRole = function(roleId, status, pointDelta) {
   role.status = status;
   if (pointDelta !== 0) {
     const stu = state.students.find(s => s.id === role.studentId);
-    const reason = pointDelta > 0
-      ? `1인 1역할(${role.name}) 성실 수행`
-      : `1인 1역할(${role.name}) 미수행`;
+    const reason = `1인 1역할(${role.name}) 미수행`;
     state.pointLogs.push({
       id: uid('log'),
       studentId: role.studentId,
@@ -1151,7 +943,7 @@ window.evaluateRole = function(roleId, status, pointDelta) {
       points: pointDelta,
       createdAt: `${todayStr()} ${nowDisplay().split(' ')[1]}`
     });
-    showToast(`${stu?.name || ''} 학생에게 ${reason} (${pointDelta > 0 ? '+' : ''}${pointDelta}점) 반영!`, 'success');
+    showToast(`${stu?.name || ''} 학생에게 ${reason} (${pointDelta}점) 반영!`, 'success');
   } else {
     showToast('수행 완료로 체크했습니다.', 'success');
   }
@@ -1863,7 +1655,7 @@ const STUDENT_TABS = [
   { id: 'mood', icon: '🌤️', label: '오늘의 마음 날씨' },
   { id: 'character', icon: '🎨', label: '내 캐릭터 꾸미기' },
   { id: 'qna', icon: '💬', label: '선생님 질문 답하기' },
-  { id: 'points', icon: '⭐', label: '내 상·벌점 내역' },
+  { id: 'points', icon: '⚠️', label: '내 벌점 내역' },
   { id: 'tasks', icon: '✅', label: '오늘의 과제' },
   { id: 'assessments', icon: '📝', label: '나의 수행평가' },
   { id: 'role', icon: '🧹', label: '내 1인 1역할' }
@@ -2149,49 +1941,6 @@ function renderStudentPassport(container, student) {
         </div>
       `;
     }).join('')}
-  `;
-}
-
-function renderStudentPoints(container, student) {
-  const pts = getStudentPointsSummary(student.id);
-  const logs = [...pts.logs].reverse();
-  container.innerHTML = `
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">내 상점</div>
-        <div class="stat-value" style="color:var(--olle-green);">+${pts.plus}점</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">내 벌점</div>
-        <div class="stat-value" style="color:var(--danger-red);">-${pts.minus}점</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">현재 순점수</div>
-        <div class="stat-value" style="color:var(--jeju-blue);">${pts.net >= 0 ? '+' : ''}${pts.net}점</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">📜 나의 상·벌점 기록</h3>
-      </div>
-      ${logs.length === 0 ? '<p style="color:var(--text-muted); font-size:14px;">아직 기록된 상·벌점이 없습니다.</p>' : `
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>일시</th><th>사유</th><th>점수</th></tr></thead>
-            <tbody>
-              ${logs.map(l => `
-                <tr>
-                  <td style="color:var(--text-muted); font-size:13px;">${escapeHtml(l.createdAt)}</td>
-                  <td>${escapeHtml(l.title)}</td>
-                  <td><span class="badge ${l.points >= 0 ? 'badge-green' : 'badge-red'}">${l.points >= 0 ? '+' : ''}${l.points}점</span></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
-    </div>
   `;
 }
 

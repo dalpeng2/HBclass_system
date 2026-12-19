@@ -1039,6 +1039,111 @@ tr.mood-care td {
   background: #fff7ed;
 }
 
+/* 벌점 체크판 */
+.penalty-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 112px;
+  max-width: 160px;
+  margin-bottom: 4px;
+  white-space: normal;
+  word-break: keep-all;
+  color: var(--text-main);
+}
+
+.penalty-item .icon-btn {
+  font-size: 15px;
+  padding: 0 4px;
+}
+
+.penalty-slots {
+  display: flex;
+  gap: 6px;
+}
+
+.penalty-check {
+  width: 32px;
+  height: 32px;
+  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.penalty-check:hover {
+  border-color: var(--danger-red);
+}
+
+.penalty-check.on {
+  background: var(--danger-red);
+  border-color: var(--danger-red);
+}
+
+.penalty-table th,
+.penalty-table td {
+  border-right: 1px solid var(--border-color);
+}
+
+/* 놀이 모음 */
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.play-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.play-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.play-info.large {
+  margin-top: 12px;
+}
+
+.play-info.large .badge {
+  font-size: 18px;
+  padding: 6px 14px;
+}
+
+.play-howto {
+  font-size: 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.play-note {
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--canola-yellow-light);
+  white-space: pre-wrap;
+}
+
+.play-howto-large {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.7;
+  padding: 32px 36px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 /* Progress Bar */
 .progress-bar-bg {
   width: 100%;

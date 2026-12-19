@@ -41,17 +41,13 @@ function createDefaultState() {
       { id: 'stu_6', number: 6, name: '홍길동', gender: '남', pin: '1234', memo: '테스트 학생 계정' }
     ],
     pointPresets: [
-      { id: 'pre_1', title: '수업 중 바른 태도', type: 'plus', points: 2 },
-      { id: 'pre_2', title: '친구 도와주기', type: 'plus', points: 3 },
-      { id: 'pre_3', title: '1인 1역할 성실 수행', type: 'plus', points: 2 },
       { id: 'pre_4', title: '복도에서 뛰기', type: 'minus', points: -2 },
       { id: 'pre_5', title: '수업 중 잡담 / 딴짓', type: 'minus', points: -1 },
       { id: 'pre_6', title: '1인 1역할 미수행', type: 'minus', points: -2 },
       { id: 'pre_7', title: '준비물/과제 미지참', type: 'minus', points: -1 }
     ],
     pointLogs: [
-      { id: 'log_1', studentId: 'stu_1', title: '수업 중 바른 태도', points: 2, createdAt: `${today} 09:20` },
-      { id: 'log_2', studentId: 'stu_2', title: '친구 도와주기', points: 3, createdAt: `${today} 10:15` }
+      { id: 'log_1', studentId: 'stu_3', presetId: 'pre_4', slot: 0, title: '복도에서 뛰기', points: -2, createdAt: `${today} 09:20` }
     ],
     tasks: [
       { id: 'task_1', date: today, category: '줄넘기', title: '아침 줄넘기 100개' },
@@ -108,6 +104,7 @@ function createDefaultState() {
     assessments: [],
     assessmentResults: {},
     moods: {},
+    plays: [],
     questions: [
       {
         id: 'q_1',
@@ -157,6 +154,7 @@ function loadState() {
     if (!Array.isArray(parsed.assessments)) parsed.assessments = [];
     if (!parsed.assessmentResults) parsed.assessmentResults = {};
     if (!parsed.moods) parsed.moods = {};
+    if (!Array.isArray(parsed.plays)) parsed.plays = [];
     lastSyncedRaw = raw;
     // 이전 버전에서 같은 내부 ID를 갖게 된 학생이 있으면 뒤쪽 학생에게 새 ID를 부여
     if (Array.isArray(parsed.students)) {
